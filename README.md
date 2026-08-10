@@ -66,7 +66,7 @@ menyatakan `$table` dan `$primaryKey` secara eksplisit.
 - **Dashboard** — ringkasan jumlah master data dan nilai transaksi bulan berjalan
 - **Master Data** — Barang, Vendor, Pelanggan
 - **Siklus Pembelian** — Purchase Order (header + baris barang)
-- **Siklus Penjualan** — Sales Order (header + baris barang)
+- **Siklus Penjualan** — Sales Order (header + baris barang), Pembayaran (Xendit)
 - **Pengaturan** — Pengguna, Peran & Hak Akses
 
 ## Catatan keputusan teknis
@@ -90,6 +90,89 @@ order. Formulir tidak menghitung apa pun, sehingga tidak ada dua sumber kebenara
 
 **Komentar di dalam kode ditulis dalam bahasa Inggris**, mengikuti standar yang
 dilampirkan untuk tugas ini. Seluruh teks yang dilihat pengguna memakai bahasa Indonesia.
+
+## Integrasi pembayaran Xendit
+
+Kyklos memakai Xendit sebagai payment gateway untuk menagih sales order. Tiga kanal tersedia:
+**Invoice** (halaman pembayaran Xendit), **Virtual Account**, dan **E-Wallet**.
+
+### Menyiapkan kunci API
+
+1. Daftar di dashboard Xendit, lalu tetap dalam **Test Mode**.
+2. Buka **Settings → Developers → API Keys**, buat secret key dengan izin *write* untuk
+   Invoice, Virtual Account, dan eWallet.
+3. Salin kunci itu ke `.env`:
+
+```
+XENDIT_SECRET_KEY=xnd_development_xxxxxxxxxxxxxxxxxxxx
+XENDIT_CALLBACK_TOKEN=isi_dengan_callback_verification_token
+XENDIT_REDIRECT_URL=http://127.0.0.1:8000/payments
+```
+
+Callback token diambil dari **Settings → Developers → Callbacks**. Kunci ini tidak pernah
+ikut ke repositori: `.env` sudah masuk `.gitignore`, dan `.env.example` hanya memuat
+nama variabelnya.
+
+Untuk instalasi yang sudah berjalan sebelum fitur ini ada, tarik dependensi barunya lalu
+jalankan migrasinya:
+
+```bash
+composer update laravel/sanctum
+php artisan migrate
+```
+
+### Alur di antarmuka
+
+**Siklus Penjualan → Pembayaran → Buat Pembayaran.** Pilih sales order dan kanal; kolom yang
+muncul menyesuaikan kanal yang dipilih. Nominal tidak diketik — ia diambil dari grand total
+sales order agar tidak ada dua angka yang bisa berselisih.
+
+Setelah tersimpan, halaman rincian menampilkan cara membayar: tautan halaman Xendit untuk
+invoice dan e-wallet, atau nomor rekening virtual untuk VA. Tombol **Perbarui status dari
+Xendit** menarik ulang status terbaru dengan permintaan `GET`.
+
+### JSON API
+
+Endpoint JSON berada di bawah awalan `/api` dan memakai bearer token, bukan sesi. Hak
+aksesnya sama persis dengan versi webnya, sehingga sebuah peran tidak bisa meraih lewat API
+apa yang tidak bisa ia raih lewat antarmuka.
+
+| Method | Endpoint | Hak akses | Balasan |
+|---|---|---|---|
+| POST | `/api/login` | — | 200 token, 401 kredensial salah, 422 validasi gagal |
+| POST | `/api/logout` | token | 200 |
+| GET | `/api/payments` | `payment.view` | 200 |
+| GET | `/api/payments/{id}` | `payment.view` | 200, 404 |
+| POST | `/api/payments` | `payment.manage` | 201, 422, 502 |
+| POST | `/api/payments/{id}/refresh` | `payment.manage` | 200, 502 |
+| POST | `/api/webhooks/xendit` | callback token | 200, 401 |
+
+Status **502** dipakai ketika permintaannya sendiri sudah benar tetapi Xendit yang menolak;
+balasannya memuat `error_code` dari Xendit agar penyebabnya terbaca tanpa membuka log.
+
+Koleksi Postman siap pakai ada di `docs/kyklos-payment-api.postman_collection.json`.
+Impor, jalankan **Login** lebih dulu — token-nya tersimpan otomatis dan dipakai request
+berikutnya.
+
+### Tentang status pembayaran
+
+Invoice dan e-wallet melaporkan status pembayarannya sendiri, jadi tombol perbarui sudah
+cukup. Virtual account tidak: catatan VA hanya melaporkan dirinya `ACTIVE`, dan pelunasan
+diberitahukan lewat callback. Karena itu tersedia endpoint `POST /api/webhooks/xendit`.
+
+Xendit tidak dapat menjangkau `127.0.0.1`, jadi saat pengembangan callback tersebut ditirukan
+dari Postman — request **Simulasi callback Xendit** pada koleksi melakukan persis itu.
+
+### Catatan cakupan
+
+JeniusPay ikut disediakan meski mengenali pembayar lewat cashtag, bukan nomor ponsel. Kanal
+yang dipilih harus sudah diaktifkan pada akun Xendit; bila belum, Xendit menolak dengan
+error code yang langsung ditampilkan di layar.
+
+Migrasi `personal_access_tokens` sengaja disertakan dalam proyek. Sanctum hanya menawarkannya
+untuk dipublikasikan, tidak memuatnya sendiri, sehingga menyalinnya lebih dulu membuat setup
+cukup dengan satu `php artisan migrate`. Jangan menjalankan `vendor:publish` untuk tag
+`sanctum-migrations` — ia akan menghasilkan tabel yang sama untuk kedua kalinya.
 
 ## Mengubah tampilan
 

@@ -31,6 +31,8 @@ class PermissionSeeder extends Seeder
         'Penjualan' => [
             'sales-order.view' => 'Melihat sales order',
             'sales-order.manage' => 'Membuat, mengubah, dan mengarsipkan sales order',
+            'payment.view' => 'Melihat transaksi pembayaran',
+            'payment.manage' => 'Membuat permintaan pembayaran dan memperbarui statusnya',
         ],
         'Pengaturan' => [
             'user.view' => 'Melihat daftar pengguna',
@@ -48,6 +50,7 @@ class PermissionSeeder extends Seeder
         'Staf Penjualan' => [
             'item.view', 'customer.view', 'customer.manage',
             'sales-order.view', 'sales-order.manage',
+            'payment.view', 'payment.manage',
         ],
     ];
 

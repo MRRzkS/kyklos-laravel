@@ -39,14 +39,19 @@
             </div>
         @endcan
 
-        @can('sales-order.view')
+        @canany(['sales-order.view', 'payment.view'])
             <div>
                 <p class="nav-group-title">Siklus Penjualan</p>
                 <div class="space-y-1">
-                    @include('partials.nav-link', ['url' => route('sales-orders.index'), 'pattern' => 'sales-orders.*', 'label' => 'Sales Order'])
+                    @can('sales-order.view')
+                        @include('partials.nav-link', ['url' => route('sales-orders.index'), 'pattern' => 'sales-orders.*', 'label' => 'Sales Order'])
+                    @endcan
+                    @can('payment.view')
+                        @include('partials.nav-link', ['url' => route('payments.index'), 'pattern' => 'payments.*', 'label' => 'Pembayaran'])
+                    @endcan
                 </div>
             </div>
-        @endcan
+        @endcanany
 
         @canany(['user.view', 'role.view'])
             <div>

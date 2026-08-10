@@ -6,10 +6,12 @@ use App\Models\Concerns\StampsAuthor;
 use App\Models\Concerns\TracksRecordStatus;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Support\Collection;
 
 class User extends Authenticatable
 {
+    use HasApiTokens;
     use StampsAuthor;
     use TracksRecordStatus;
 
