@@ -52,4 +52,9 @@ class SalesOrder extends Model
     {
         return $this->hasMany(SalesOrderDetail::class, 'id_sales_order', 'id_sales_order');
     }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class, 'id_sales_order', 'id_sales_order');
+    }
 }

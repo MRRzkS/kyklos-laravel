@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'xendit' => [
+        'base_url' => env('XENDIT_BASE_URL', 'https://api.xendit.co'),
+        'secret_key' => env('XENDIT_SECRET_KEY'),
+        'callback_token' => env('XENDIT_CALLBACK_TOKEN'),
+        // Where Xendit sends the payer back after a redirect-based e-wallet payment.
+        'redirect_url' => env('XENDIT_REDIRECT_URL', env('APP_URL').'/payments'),
+    ],
+
 ];

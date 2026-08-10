@@ -1,0 +1,150 @@
+{
+    "info": {
+        "name": "Kyklos Payment API",
+        "description": "Endpoint pembayaran Kyklos yang memakai Xendit sebagai payment gateway.\n\nUrutan pemakaian: jalankan Login terlebih dahulu — token yang dikembalikan disimpan otomatis ke variabel koleksi dan dipakai oleh seluruh request berikutnya.\n\nVariabel koleksi:\n- base_url: alamat API, bawaannya http://127.0.0.1:8000/api\n- token: diisi otomatis oleh request Login\n- callback_token: nilai XENDIT_CALLBACK_TOKEN pada berkas .env",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "auth": {
+        "type": "bearer",
+        "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+    },
+    "variable": [
+        { "key": "base_url", "value": "http://127.0.0.1:8000/api" },
+        { "key": "token", "value": "" },
+        { "key": "callback_token", "value": "" }
+    ],
+    "item": [
+        {
+            "name": "Login",
+            "request": {
+                "auth": { "type": "noauth" },
+                "method": "POST",
+                "header": [{ "key": "Accept", "value": "application/json" }],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"email\": \"admin@kyklos.test\",\n    \"password\": \"rahasia123\"\n}",
+                    "options": { "raw": { "language": "json" } }
+                },
+                "url": { "raw": "{{base_url}}/login", "host": ["{{base_url}}"], "path": ["login"] },
+                "description": "Menukar email dan kata sandi dengan bearer token.\n\n200 bila cocok, 401 bila tidak, 422 bila kolom tidak lolos validasi.\n\nAkun yang statusnya Nonaktif ditolak dengan pesan yang sama seperti kata sandi salah."
+            },
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "if (pm.response.code === 200) {",
+                            "    pm.collectionVariables.set('token', pm.response.json().token);",
+                            "}"
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Daftar pembayaran",
+            "request": {
+                "method": "GET",
+                "header": [{ "key": "Accept", "value": "application/json" }],
+                "url": { "raw": "{{base_url}}/payments", "host": ["{{base_url}}"], "path": ["payments"] },
+                "description": "Daftar transaksi pembayaran, terbaru lebih dulu, 15 baris per halaman.\n\nMembutuhkan hak akses payment.view. 401 bila token tidak dikirim, 403 bila peran tidak berizin."
+            }
+        },
+        {
+            "name": "Buat pembayaran — Invoice",
+            "request": {
+                "method": "POST",
+                "header": [{ "key": "Accept", "value": "application/json" }],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"id_sales_order\": 1,\n    \"payment_channel\": \"invoice\",\n    \"payer_email\": \"pelanggan@contoh.co.id\"\n}",
+                    "options": { "raw": { "language": "json" } }
+                },
+                "url": { "raw": "{{base_url}}/payments", "host": ["{{base_url}}"], "path": ["payments"] },
+                "description": "Membuat invoice Xendit. Balasan memuat checkout_url — halaman pembayaran yang dibuka pelanggan.\n\n201 bila berhasil, 422 bila validasi gagal, 502 bila Xendit menolak.\n\nNominal tidak dikirim: ia diambil dari grand total sales order."
+            }
+        },
+        {
+            "name": "Buat pembayaran — Virtual Account",
+            "request": {
+                "method": "POST",
+                "header": [{ "key": "Accept", "value": "application/json" }],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"id_sales_order\": 1,\n    \"payment_channel\": \"virtual_account\",\n    \"channel_code\": \"BCA\"\n}",
+                    "options": { "raw": { "language": "json" } }
+                },
+                "url": { "raw": "{{base_url}}/payments", "host": ["{{base_url}}"], "path": ["payments"] },
+                "description": "Membuat virtual account tertutup sekali pakai. Balasan memuat virtual_account_number.\n\nBank yang dipilih harus sudah diaktifkan pada akun Xendit, jika tidak Xendit membalas dengan error code."
+            }
+        },
+        {
+            "name": "Buat pembayaran — E-Wallet",
+            "request": {
+                "method": "POST",
+                "header": [{ "key": "Accept", "value": "application/json" }],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"id_sales_order\": 1,\n    \"payment_channel\": \"ewallet\",\n    \"channel_code\": \"ID_DANA\"\n}",
+                    "options": { "raw": { "language": "json" } }
+                },
+                "url": { "raw": "{{base_url}}/payments", "host": ["{{base_url}}"], "path": ["payments"] },
+                "description": "Membuat charge e-wallet.\n\nID_OVO menagih di dalam aplikasinya sehingga mobile_number wajib dikirim, contoh +6281234567890.\nID_JENIUSPAY mengenali pembayar lewat cashtag.\nKanal lain memakai redirect dan mengembalikan checkout_url."
+            }
+        },
+        {
+            "name": "Detail pembayaran",
+            "request": {
+                "method": "GET",
+                "header": [{ "key": "Accept", "value": "application/json" }],
+                "url": { "raw": "{{base_url}}/payments/1", "host": ["{{base_url}}"], "path": ["payments", "1"] },
+                "description": "Satu transaksi pembayaran beserta status terakhir yang tersimpan."
+            }
+        },
+        {
+            "name": "Perbarui status pembayaran",
+            "request": {
+                "method": "POST",
+                "header": [{ "key": "Accept", "value": "application/json" }],
+                "url": {
+                    "raw": "{{base_url}}/payments/1/refresh",
+                    "host": ["{{base_url}}"],
+                    "path": ["payments", "1", "refresh"]
+                },
+                "description": "Menarik ulang status dari Xendit lalu menyimpannya.\n\nMembutuhkan hak akses payment.manage."
+            }
+        },
+        {
+            "name": "Simulasi callback Xendit",
+            "request": {
+                "auth": { "type": "noauth" },
+                "method": "POST",
+                "header": [
+                    { "key": "Accept", "value": "application/json" },
+                    { "key": "x-callback-token", "value": "{{callback_token}}" }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"external_id\": \"SO-2026-0001-20260810120000\",\n    \"status\": \"PAID\"\n}",
+                    "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                    "raw": "{{base_url}}/webhooks/xendit",
+                    "host": ["{{base_url}}"],
+                    "path": ["webhooks", "xendit"]
+                },
+                "description": "Endpoint yang dipanggil Xendit ketika pembayaran diterima.\n\nKarena Xendit tidak bisa menjangkau 127.0.0.1, request ini menirukan panggilan tersebut. Ganti external_id dengan reference ID pembayaran yang ingin ditandai lunas.\n\n401 bila header x-callback-token tidak cocok dengan XENDIT_CALLBACK_TOKEN."
+            }
+        },
+        {
+            "name": "Logout",
+            "request": {
+                "method": "POST",
+                "header": [{ "key": "Accept", "value": "application/json" }],
+                "url": { "raw": "{{base_url}}/logout", "host": ["{{base_url}}"], "path": ["logout"] },
+                "description": "Mencabut token yang sedang dipakai. Token yang sama tidak bisa dipakai lagi setelah ini."
+            }
+        }
+    ]
+}
